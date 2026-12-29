@@ -1,6 +1,7 @@
-  package com.abdulbosit.personalhub
+package com.abdulbosit.personalhub
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -28,7 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 
 private const val PREFS_NAME = "personalhub_prefs"
@@ -50,10 +54,18 @@ private fun saveNotes(context: Context, notes: List<String>) {
 @Composable
 fun NotesScreen() {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val notes = remember {
         mutableStateListOf<String>().apply { addAll(loadNotes(context)) }
     }
     var draft by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+
+    val filteredNotes = remember(notes.toList(), query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) notes.toList()
+        else notes.filter { it.lowercase().contains(q) }
+    }
 
     Column(
         modifier = Modifier
@@ -61,7 +73,16 @@ fun NotesScreen() {
             .padding(16.dp)
     ) {
         Text("Qaydlar", style = MaterialTheme.typography.headlineSmall)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Qidirish...") },
+            singleLine = true
+        )
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -89,13 +110,13 @@ fun NotesScreen() {
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            itemsIndexed(notes) { index, item ->
+            items(filteredNotes, key = { it }) { item ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
@@ -109,8 +130,19 @@ fun NotesScreen() {
                         )
                         IconButton(
                             onClick = {
-                                notes.removeAt(index)
-                                saveNotes(context, notes)
+                                clipboard.setText(AnnotatedString(item))
+                                Toast.makeText(context, "Nusxalandi", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = "Nusxalash")
+                        }
+                        IconButton(
+                            onClick = {
+                                val realIndex = notes.indexOf(item)
+                                if (realIndex >= 0) {
+                                    notes.removeAt(realIndex)
+                                    saveNotes(context, notes)
+                                }
                             }
                         ) {
                             Icon(Icons.Filled.Delete, contentDescription = "O‘chirish")
