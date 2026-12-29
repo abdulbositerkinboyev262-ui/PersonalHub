@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -63,6 +66,9 @@ private enum class AppRoute(val title: String, val icon: ImageVector) {
     BUDGET("Byudjet", Icons.Filled.List),
     CHECKLIST("Ro‘yxat", Icons.Filled.CheckBox),
     CONVERTER("Konverter", Icons.Filled.SwapHoriz),
+    BOOKMARKS("Havolalar", Icons.Filled.Bookmark),
+    TRAVEL("Safar", Icons.Filled.FlightTakeoff),
+    BACKUP("Zaxira", Icons.Filled.CloudUpload),
     CAMERAS("Kameralar", Icons.Filled.Videocam)
 }
 
@@ -79,7 +85,7 @@ fun AppRoot() {
                 navigationIcon = {
                     if (current != AppRoute.HOME) {
                         IconButton(onClick = { current = AppRoute.HOME }) {
-                            Icon(Icons.Filled.ArrowBack, contentDescription = "Orqaga")
+                            Icon(Icons.Filled.ArrowBack, contentDescription = "Asosiyga qaytish")
                         }
                     }
                 },
@@ -117,6 +123,9 @@ fun AppRoot() {
                 AppRoute.BUDGET -> BudgetScreen()
                 AppRoute.CHECKLIST -> ChecklistScreen()
                 AppRoute.CONVERTER -> ConverterScreen()
+                AppRoute.BOOKMARKS -> BookmarksScreen()
+                AppRoute.TRAVEL -> TravelInfoScreen()
+                AppRoute.BACKUP -> BackupScreen()
                 AppRoute.CAMERAS -> CamerasScreen()
             }
         }
@@ -152,6 +161,18 @@ private fun HomeDashboard(onOpen: (AppRoute) -> Unit) {
         }
     }
 
+    val bookmarksCount = remember(context) {
+        val raw = context.getSharedPreferences("personalhub_bookmarks", Context.MODE_PRIVATE)
+            .getString("bookmarks_list", "") ?: ""
+        if (raw.isBlank()) 0 else raw.split("\u001E").count { it.isNotBlank() }
+    }
+
+    val travelCount = remember(context) {
+        val raw = context.getSharedPreferences("personalhub_travel_info", Context.MODE_PRIVATE)
+            .getString("travel_entries", "") ?: ""
+        if (raw.isBlank()) 0 else raw.split("\u001E").count { it.isNotBlank() }
+    }
+
     val camerasCount = remember(context) {
         val raw = context.getSharedPreferences("personalhub_cameras", Context.MODE_PRIVATE)
             .getString("cameras_list", "") ?: ""
@@ -165,7 +186,7 @@ private fun HomeDashboard(onOpen: (AppRoute) -> Unit) {
     ) {
         item {
             Text(
-                text = "Tezkor markaz",
+                text = "Kundalik",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -206,23 +227,66 @@ private fun HomeDashboard(onOpen: (AppRoute) -> Unit) {
                     onClick = { onOpen(AppRoute.CHECKLIST) }
                 )
                 HubCard(
+                    title = "Konverter",
+                    value = "Kurs • g/kg",
+                    icon = Icons.Filled.SwapHoriz,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onOpen(AppRoute.CONVERTER) }
+                )
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Safar va vositalar",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                HubCard(
+                    title = "Havolalar",
+                    value = "$bookmarksCount ta",
+                    icon = Icons.Filled.Bookmark,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onOpen(AppRoute.BOOKMARKS) }
+                )
+                HubCard(
+                    title = "Safar",
+                    value = "$travelCount ta",
+                    icon = Icons.Filled.FlightTakeoff,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onOpen(AppRoute.TRAVEL) }
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                HubCard(
                     title = "Kameralar",
                     value = "$camerasCount ta",
                     icon = Icons.Filled.Videocam,
                     modifier = Modifier.weight(1f),
                     onClick = { onOpen(AppRoute.CAMERAS) }
                 )
+                HubCard(
+                    title = "Zaxira",
+                    value = "Export",
+                    icon = Icons.Filled.CloudUpload,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onOpen(AppRoute.BACKUP) }
+                )
             }
-        }
-
-        item {
-            HubCard(
-                title = "Konverter",
-                value = "Kurs • kg/g • km/m • °C/°F",
-                icon = Icons.Filled.SwapHoriz,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onOpen(AppRoute.CONVERTER) }
-            )
         }
     }
 }
