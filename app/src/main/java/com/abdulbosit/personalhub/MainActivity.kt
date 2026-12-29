@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -21,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -38,13 +36,12 @@ class MainActivity : ComponentActivity() {
 
 sealed class AppTab(val title: String, val icon: ImageVector) {
     object Notes : AppTab("Qaydlar", Icons.Filled.Edit)
-    object DataAnalytics : AppTab("Analytics", Icons.Filled.List)
     object Cameras : AppTab("Kameralar", Icons.Filled.Info)
 }
 
 @Composable
 fun AppRoot() {
-    val tabs = listOf(AppTab.Notes, AppTab.DataAnalytics, AppTab.Cameras)
+    val tabs = listOf(AppTab.Notes, AppTab.Cameras)
     var selected by remember { mutableStateOf<AppTab>(AppTab.Notes) }
 
     Scaffold(
@@ -68,16 +65,8 @@ fun AppRoot() {
         ) {
             when (selected) {
                 AppTab.Notes -> NotesScreen()
-                AppTab.DataAnalytics -> ComingSoonScreen("Data Analytics")
-                AppTab.Cameras -> ComingSoonScreen("Ochiq kameralar")
+                AppTab.Cameras -> CamerasScreen()
             }
         }
-    }
-}
-
-@Composable
-fun ComingSoonScreen(name: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("$name — tez orada")
     }
 }
