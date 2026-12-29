@@ -7,14 +7,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,25 +40,47 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-sealed class AppTab(val title: String, val icon: ImageVector) {
-    object Notes : AppTab("Qaydlar", Icons.Filled.Edit)
-    object Cameras : AppTab("Kameralar", Icons.Filled.Info)
+private enum class AppSection(val label: String, val icon: ImageVector) {
+    NOTES("Qayd", Icons.Filled.Edit),
+    BUDGET("Byudjet", Icons.Filled.List),
+    CHECKLIST("Ro‘yxat", Icons.Filled.CheckBox),
+    CONVERTER("Kurs", Icons.Filled.SwapHoriz),
+    CAMERAS("Kamera", Icons.Filled.Videocam)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot() {
-    val tabs = listOf(AppTab.Notes, AppTab.Cameras)
-    var selected by remember { mutableStateOf<AppTab>(AppTab.Notes) }
+    val bottomSections = listOf(
+        AppSection.NOTES,
+        AppSection.BUDGET,
+        AppSection.CHECKLIST,
+        AppSection.CONVERTER
+    )
+    var current by remember { mutableStateOf(AppSection.NOTES) }
 
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("PersonalHub") },
+                actions = {
+                    IconButton(onClick = { current = AppSection.CAMERAS }) {
+                        Icon(
+                            imageVector = Icons.Filled.Videocam,
+                            contentDescription = "Kameralar"
+                        )
+                    }
+                }
+            )
+        },
         bottomBar = {
             NavigationBar {
-                tabs.forEach { tab ->
+                bottomSections.forEach { section ->
                     NavigationBarItem(
-                        selected = selected == tab,
-                        onClick = { selected = tab },
-                        icon = { Icon(tab.icon, contentDescription = tab.title) },
-                        label = { Text(tab.title) }
+                        selected = current == section,
+                        onClick = { current = section },
+                        icon = { Icon(section.icon, contentDescription = section.label) },
+                        label = { Text(section.label, maxLines = 1) }
                     )
                 }
             }
@@ -63,10 +91,14 @@ fun AppRoot() {
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            when (selected) {
-                AppTab.Notes -> NotesScreen()
-                AppTab.Cameras -> CamerasScreen()
+            when (current) {
+                AppSection.NOTES -> NotesScreen()
+                AppSection.BUDGET -> BudgetScreen()
+                AppSection.CHECKLIST -> ChecklistScreen()
+                AppSection.CONVERTER -> ConverterScreen()
+                AppSection.CAMERAS -> CamerasScreen()
             }
         }
     }
 }
+
