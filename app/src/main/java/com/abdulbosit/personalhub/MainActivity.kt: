@@ -1,4 +1,4 @@
-package com.abdulbosit.personalhub
+ package com.abdulbosit.personalhub
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -38,8 +38,8 @@ class MainActivity : ComponentActivity() {
 
 sealed class AppTab(val title: String, val icon: ImageVector) {
     object Notes : AppTab("Qaydlar", Icons.Filled.Edit)
-    object DataAnalytics : AppTab("Analytics", Icons.Filled.BarChart)
-    object Cameras : AppTab("Kameralar", Icons.Filled.Videocam)
+    object DataAnalytics : AppTab("Analytics", Icons.Filled.List)
+    object Cameras : AppTab("Kameralar", Icons.Filled.Info)
 }
 
 @Composable
