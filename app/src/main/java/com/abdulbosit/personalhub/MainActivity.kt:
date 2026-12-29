@@ -28,9 +28,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme {
-                AppRoot()
+        try {
+            setContent {
+                MaterialTheme {
+                    AppRoot()
+                }
+            }
+        } catch (e: Exception) {
+            setContent {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Xato: ${e.message}")
+                }
             }
         }
     }
