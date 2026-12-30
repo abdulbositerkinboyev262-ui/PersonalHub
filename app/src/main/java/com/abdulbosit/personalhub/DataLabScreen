@@ -14,7 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -28,6 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
+private data class ExpenseEntry(
+    val title: String,
+    val amount: Long
+)
 
 private data class DataLesson(
     val title: String,
@@ -63,6 +70,11 @@ fun DataLabScreen() {
                 title = "Outlier (Chetga chiqish)",
                 explanation = "Qolgan ma’lumotlardan juda farq qiladigan tasodifiy katta yoki kichik qiymat.",
                 example = "Kunlik sarf 50 ming, bir kun 2 mln → 2 mln bu outlier"
+            ),
+            DataLesson(
+                title = "Pareto (80/20 qoidasi)",
+                explanation = "Ko‘pincha xarajatlarning 80% qismini 20% asosiy kategoriyalar tashkil qiladi.",
+                example = "Ovqat + yo‘l + ijara jami byudjetning katta qismini oladi"
             ),
             DataLesson(
                 title = "SQL: WHERE vs GROUP BY",
@@ -111,7 +123,7 @@ fun DataLabScreen() {
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Byudjet tahlili • Nazariya • Mini-test",
+            text = "Byudjet tahlili • Ulush & Outlier • Darslar • Test",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -174,22 +186,25 @@ fun DataLabScreen() {
 
 @Composable
 private fun BudgetAnalysisView(context: Context) {
-    val amounts = remember(context) {
+    val entries = remember(context) {
         val raw = context.getSharedPreferences("personalhub_budget", Context.MODE_PRIVATE)
             .getString("expenses_list", "") ?: ""
         if (raw.isBlank()) emptyList()
         else raw.split("\u001E").mapNotNull { row ->
-            row.split("\u001F").getOrNull(1)?.toLongOrNull()
+            val parts = row.split("\u001F")
+            val amount = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+            val title = parts.getOrNull(0)?.trim().takeUnless { it.isNullOrBlank() } ?: "Boshqa"
+            ExpenseEntry(title = title, amount = amount)
         }
     }
 
-    if (amounts.isEmpty()) {
+    if (entries.isEmpty()) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Hozircha ma’lumot yo‘q", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Byudjet bo‘limiga bir nechta xarajat qo‘shing — shu yerda o‘rtacha, mediana va eng katta xarajat avtomatik hisoblanadi.",
+                    "Byudjet bo‘limiga bir nechta xarajat qo‘shing — shu yerda o‘rtacha, mediana, kategoriya ulushi va outlier’lar avtomatik hisoblanadi.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -197,6 +212,7 @@ private fun BudgetAnalysisView(context: Context) {
         return
     }
 
+    val amounts = entries.map { it.amount }
     val total = amounts.sum()
     val avg = total / amounts.size
     val sorted = amounts.sorted()
@@ -208,31 +224,116 @@ private fun BudgetAnalysisView(context: Context) {
     val max = sorted.last()
     val min = sorted.first()
 
+    // Kategoriya / nom bo‘yicha ulush
+    val grouped = entries
+        .groupBy { it.title }
+        .mapValues { (_, list) -> list.sumOf { it.amount } }
+        .entries
+        .sortedByDescending { it.value }
+
+    // Outlier: medianadan 2 baravar yoki undan katta xarajatlar
+    val outlierThreshold = if (median > 0L) median * 2 else Long.MAX_VALUE
+    val outliers = entries.filter { it.amount >= outlierThreshold }.sortedByDescending { it.amount }
+
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
     ) {
         item {
-            StatCard("Jami yozuvlar", "${amounts.size} ta")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                StatCard("Yozuvlar", "${entries.size} ta", Modifier.weight(1f))
+                StatCard("Umumiy summa", "$total", Modifier.weight(1f))
+            }
         }
         item {
-            StatCard("Umumiy summa", "$total")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                StatCard("O‘rtacha (Mean)", "$avg", Modifier.weight(1f))
+                StatCard("Mediana", "$median", Modifier.weight(1f))
+            }
         }
         item {
-            StatCard("O‘rtacha (Mean)", "$avg")
+            StatCard("Eng katta / Eng kichik", "$max / $min", Modifier.fillMaxWidth())
         }
+
         item {
-            StatCard("Mediana (Median)", "$median")
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Kategoriya ulushi (%)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
-        item {
-            StatCard("Eng katta / Eng kichik", "$max / $min")
+
+        items(grouped) { (name, sum) ->
+            val ratio = if (total > 0L) sum.toFloat() / total.toFloat() else 0f
+            val percent = (ratio * 100).toInt()
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(name, fontWeight = FontWeight.SemiBold)
+                        Text("$sum ($percent%)")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { ratio.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        if (outliers.isNotEmpty()) {
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Outlier (odatdagidan keskin katta)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            items(outliers) { item ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = item.title,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            text = "${item.amount}",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun StatCard(label: String, value: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = label,
