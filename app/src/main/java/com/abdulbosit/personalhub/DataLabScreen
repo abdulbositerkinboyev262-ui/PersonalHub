@@ -1,0 +1,316 @@
+package com.abdulbosit.personalhub
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+private data class DataLesson(
+    val title: String,
+    val explanation: String,
+    val example: String
+)
+
+private data class DataQuiz(
+    val question: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val tip: String
+)
+
+@Composable
+fun DataLabScreen() {
+    val context = LocalContext.current
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: Tahlil, 1: Darslar, 2: Test
+
+    val lessons = remember {
+        listOf(
+            DataLesson(
+                title = "O‘rtacha (Mean)",
+                explanation = "Barcha sonlar yig‘indisini ularning soniga bo‘lish orqali topiladi.",
+                example = "Xarajatlar: 10, 20, 30 → (10+20+30)/3 = 20"
+            ),
+            DataLesson(
+                title = "Mediana (Median)",
+                explanation = "Sonlar o‘sish tartibida terilganda eng o‘rtadagi qiymat. Outlier’ga chidamli.",
+                example = "10, 12, 100 → o‘rtacha = 40.6, lekin mediana = 12"
+            ),
+            DataLesson(
+                title = "Outlier (Chetga chiqish)",
+                explanation = "Qolgan ma’lumotlardan juda farq qiladigan tasodifiy katta yoki kichik qiymat.",
+                example = "Kunlik sarf 50 ming, bir kun 2 mln → 2 mln bu outlier"
+            ),
+            DataLesson(
+                title = "SQL: WHERE vs GROUP BY",
+                explanation = "WHERE — qatorlarni filtrlaydi. GROUP BY — bir xil qiymatlarni guruhlab yig‘adi.",
+                example = "SELECT kategoriya, SUM(summa) FROM xarajatlar GROUP BY kategoriya;"
+            ),
+            DataLesson(
+                title = "SQL: INNER JOIN",
+                explanation = "Ikkita jadvalni umumiy ustun (masalan, id) bo‘yicha birlashtiradi.",
+                example = "Foydalanuvchi jadvali + Buyurtma jadvali → kim nima olgani chiqadi"
+            )
+        )
+    }
+
+    val quizzes = remember {
+        listOf(
+            DataQuiz(
+                question = "10, 15, 20, 25, 1000 ro‘yxatida qaysi ko‘rsatkich real o‘rtani yaxshiroq ko‘rsatadi?",
+                options = listOf("O‘rtacha (Mean)", "Mediana (Median)", "Eng katta son (Max)"),
+                correctIndex = 1,
+                tip = "1000 bu outlier, shuning uchun o‘rtachani buzadi. Mediana = 20 esa real holatga yaqin."
+            ),
+            DataQuiz(
+                question = "Qaysi SQL buyrug‘i ma’lumotlarni kategoriya bo‘yicha yig‘ish uchun ishlatiladi?",
+                options = listOf("ORDER BY", "GROUP BY", "DELETE"),
+                correctIndex = 1,
+                tip = "GROUP BY bir xil qiymatlarni bitta guruhga birlashtirib, SUM/COUNT/AVG hisoblaydi."
+            ),
+            DataQuiz(
+                question = "Xarajatlardan faqat 100 000 dan kattalarini chiqarish uchun qaysi kalit so‘z kerak?",
+                options = listOf("WHERE", "JOIN", "INSERT"),
+                correctIndex = 0,
+                tip = "WHERE shart bo‘yicha qatorlarni saralaydi (filtrlaydi)."
+            )
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "Data Lab",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Byudjet tahlili • Nazariya • Mini-test",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                label = { Text("Tahlil") }
+            )
+            FilterChip(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                label = { Text("Darslar") }
+            )
+            FilterChip(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                label = { Text("Test") }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        when (selectedTab) {
+            0 -> BudgetAnalysisView(context)
+            1 -> LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                items(lessons) { lesson ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = lesson.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(lesson.explanation, style = MaterialTheme.typography.bodyMedium)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Misol: ${lesson.example}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+            2 -> QuizView(quizzes)
+        }
+    }
+}
+
+@Composable
+private fun BudgetAnalysisView(context: Context) {
+    val amounts = remember(context) {
+        val raw = context.getSharedPreferences("personalhub_budget", Context.MODE_PRIVATE)
+            .getString("expenses_list", "") ?: ""
+        if (raw.isBlank()) emptyList()
+        else raw.split("\u001E").mapNotNull { row ->
+            row.split("\u001F").getOrNull(1)?.toLongOrNull()
+        }
+    }
+
+    if (amounts.isEmpty()) {
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Hozircha ma’lumot yo‘q", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Byudjet bo‘limiga bir nechta xarajat qo‘shing — shu yerda o‘rtacha, mediana va eng katta xarajat avtomatik hisoblanadi.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        return
+    }
+
+    val total = amounts.sum()
+    val avg = total / amounts.size
+    val sorted = amounts.sorted()
+    val median = if (sorted.size % 2 == 1) {
+        sorted[sorted.size / 2]
+    } else {
+        (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+    }
+    val max = sorted.last()
+    val min = sorted.first()
+
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 16.dp)
+    ) {
+        item {
+            StatCard("Jami yozuvlar", "${amounts.size} ta")
+        }
+        item {
+            StatCard("Umumiy summa", "$total")
+        }
+        item {
+            StatCard("O‘rtacha (Mean)", "$avg")
+        }
+        item {
+            StatCard("Mediana (Median)", "$median")
+        }
+        item {
+            StatCard("Eng katta / Eng kichik", "$max / $min")
+        }
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuizView(quizzes: List<DataQuiz>) {
+    var index by remember { mutableIntStateOf(0) }
+    var selectedOption by remember { mutableStateOf<Int?>(null) }
+    val quiz = quizzes[index]
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Savol ${index + 1} / ${quizzes.size}",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = quiz.question,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                quiz.options.forEachIndexed { i, option ->
+                    val isSelected = selectedOption == i
+                    if (isSelected) {
+                        Button(
+                            onClick = { selectedOption = i },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Text(option)
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { selectedOption = i },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Text(option)
+                        }
+                    }
+                }
+
+                if (selectedOption != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val isCorrect = selectedOption == quiz.correctIndex
+                    Text(
+                        text = if (isCorrect) "To‘g‘ri! ${quiz.tip}" else "Noto‘g‘ri. ${quiz.tip}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isCorrect) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            selectedOption = null
+                            index = (index + 1) % quizzes.size
+                        }
+                    ) {
+                        Text("Keyingi savol")
+                    }
+                }
+            }
+        }
+    }
+}
