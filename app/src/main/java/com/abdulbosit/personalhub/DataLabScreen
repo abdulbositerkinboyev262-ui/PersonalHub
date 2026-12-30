@@ -31,18 +31,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-private data class ExpenseEntry(
+private data class ExpenseItem(
     val title: String,
     val amount: Long
 )
 
-private data class DataLesson(
+private data class LessonItem(
     val title: String,
     val explanation: String,
     val example: String
 )
 
-private data class DataQuiz(
+private data class QuizItem(
     val question: String,
     val options: List<String>,
     val correctIndex: Int,
@@ -52,62 +52,57 @@ private data class DataQuiz(
 @Composable
 fun DataLabScreen() {
     val context = LocalContext.current
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Tahlil, 1: Darslar, 2: Test
+    var selectedTab by remember { mutableIntStateOf(0) }
 
     val lessons = remember {
         listOf(
-            DataLesson(
+            LessonItem(
                 title = "O‘rtacha (Mean)",
                 explanation = "Barcha sonlar yig‘indisini ularning soniga bo‘lish orqali topiladi.",
-                example = "Xarajatlar: 10, 20, 30 → (10+20+30)/3 = 20"
+                example = "10, 20, 30 -> (10+20+30)/3 = 20"
             ),
-            DataLesson(
+            LessonItem(
                 title = "Mediana (Median)",
                 explanation = "Sonlar o‘sish tartibida terilganda eng o‘rtadagi qiymat. Outlier’ga chidamli.",
-                example = "10, 12, 100 → o‘rtacha = 40.6, lekin mediana = 12"
+                example = "10, 12, 100 -> mediana = 12"
             ),
-            DataLesson(
+            LessonItem(
                 title = "Outlier (Chetga chiqish)",
-                explanation = "Qolgan ma’lumotlardan juda farq qiladigan tasodifiy katta yoki kichik qiymat.",
-                example = "Kunlik sarf 50 ming, bir kun 2 mln → 2 mln bu outlier"
+                explanation = "Qolgan ma’lumotlardan keskin katta yoki kichik qiymat.",
+                example = "Kunlik sarf 50 ming, bir kun 2 mln -> outlier"
             ),
-            DataLesson(
-                title = "Pareto (80/20 qoidasi)",
-                explanation = "Ko‘pincha xarajatlarning 80% qismini 20% asosiy kategoriyalar tashkil qiladi.",
-                example = "Ovqat + yo‘l + ijara jami byudjetning katta qismini oladi"
+            LessonItem(
+                title = "Pareto (80/20)",
+                explanation = "Xarajatlarning katta qismini oz sonli asosiy kategoriyalar tashkil qiladi.",
+                example = "Ovqat + yo‘l + ijara"
             ),
-            DataLesson(
-                title = "SQL: WHERE vs GROUP BY",
-                explanation = "WHERE — qatorlarni filtrlaydi. GROUP BY — bir xil qiymatlarni guruhlab yig‘adi.",
+            LessonItem(
+                title = "SQL: GROUP BY",
+                explanation = "Bir xil qiymatlarni guruhlab, yig‘indi yoki o‘rtacha hisoblaydi.",
                 example = "SELECT kategoriya, SUM(summa) FROM xarajatlar GROUP BY kategoriya;"
-            ),
-            DataLesson(
-                title = "SQL: INNER JOIN",
-                explanation = "Ikkita jadvalni umumiy ustun (masalan, id) bo‘yicha birlashtiradi.",
-                example = "Foydalanuvchi jadvali + Buyurtma jadvali → kim nima olgani chiqadi"
             )
         )
     }
 
     val quizzes = remember {
         listOf(
-            DataQuiz(
-                question = "10, 15, 20, 25, 1000 ro‘yxatida qaysi ko‘rsatkich real o‘rtani yaxshiroq ko‘rsatadi?",
-                options = listOf("O‘rtacha (Mean)", "Mediana (Median)", "Eng katta son (Max)"),
+            QuizItem(
+                question = "10, 15, 20, 25, 1000 da qaysi ko‘rsatkich real o‘rtani yaxshiroq ko‘rsatadi?",
+                options = listOf("O‘rtacha (Mean)", "Mediana (Median)", "Eng katta son"),
                 correctIndex = 1,
-                tip = "1000 bu outlier, shuning uchun o‘rtachani buzadi. Mediana = 20 esa real holatga yaqin."
+                tip = "1000 outlier bo‘lgani uchun o‘rtachani buzadi."
             ),
-            DataQuiz(
-                question = "Qaysi SQL buyrug‘i ma’lumotlarni kategoriya bo‘yicha yig‘ish uchun ishlatiladi?",
+            QuizItem(
+                question = "Qaysi SQL buyrug‘i kategoriya bo‘yicha guruhlaydi?",
                 options = listOf("ORDER BY", "GROUP BY", "DELETE"),
                 correctIndex = 1,
-                tip = "GROUP BY bir xil qiymatlarni bitta guruhga birlashtirib, SUM/COUNT/AVG hisoblaydi."
+                tip = "GROUP BY bir xil qiymatlarni birlashtiradi."
             ),
-            DataQuiz(
-                question = "Xarajatlardan faqat 100 000 dan kattalarini chiqarish uchun qaysi kalit so‘z kerak?",
+            QuizItem(
+                question = "Faqat 100 000 dan katta xarajatlarni filtrlash uchun nima ishlatiladi?",
                 options = listOf("WHERE", "JOIN", "INSERT"),
                 correctIndex = 0,
-                tip = "WHERE shart bo‘yicha qatorlarni saralaydi (filtrlaydi)."
+                tip = "WHERE shart bo‘yicha qatorlarni saralaydi."
             )
         )
     }
@@ -154,7 +149,7 @@ fun DataLabScreen() {
         Spacer(modifier = Modifier.height(12.dp))
 
         when (selectedTab) {
-            0 -> BudgetAnalysisView(context)
+            0 -> AnalysisTab(context)
             1 -> LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
@@ -179,22 +174,25 @@ fun DataLabScreen() {
                     }
                 }
             }
-            2 -> QuizView(quizzes)
+            else -> QuizTab(quizzes)
         }
     }
 }
 
 @Composable
-private fun BudgetAnalysisView(context: Context) {
+private fun AnalysisTab(context: Context) {
     val entries = remember(context) {
         val raw = context.getSharedPreferences("personalhub_budget", Context.MODE_PRIVATE)
             .getString("expenses_list", "") ?: ""
-        if (raw.isBlank()) emptyList()
-        else raw.split("\u001E").mapNotNull { row ->
-            val parts = row.split("\u001F")
-            val amount = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
-            val title = parts.getOrNull(0)?.trim().takeUnless { it.isNullOrBlank() } ?: "Boshqa"
-            ExpenseEntry(title = title, amount = amount)
+        if (raw.isBlank()) {
+            emptyList()
+        } else {
+            raw.split("\u001E").mapNotNull { row ->
+                val parts = row.split("\u001F")
+                val amount = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+                val title = parts.getOrNull(0)?.trim().orEmpty().ifBlank { "Boshqa" }
+                ExpenseItem(title = title, amount = amount)
+            }
         }
     }
 
@@ -204,7 +202,7 @@ private fun BudgetAnalysisView(context: Context) {
                 Text("Hozircha ma’lumot yo‘q", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Byudjet bo‘limiga bir nechta xarajat qo‘shing — shu yerda o‘rtacha, mediana, kategoriya ulushi va outlier’lar avtomatik hisoblanadi.",
+                    text = "Byudjet bo‘limiga xarajat qo‘shsangiz, shu yerda o‘rtacha, mediana, kategoriya ulushi va outlier’lar chiqadi.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -221,19 +219,17 @@ private fun BudgetAnalysisView(context: Context) {
     } else {
         (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
     }
-    val max = sorted.last()
-    val min = sorted.first()
+    val maxVal = sorted.last()
+    val minVal = sorted.first()
 
-    // Kategoriya / nom bo‘yicha ulush
     val grouped = entries
         .groupBy { it.title }
         .mapValues { (_, list) -> list.sumOf { it.amount } }
         .entries
         .sortedByDescending { it.value }
 
-    // Outlier: medianadan 2 baravar yoki undan katta xarajatlar
-    val outlierThreshold = if (median > 0L) median * 2 else Long.MAX_VALUE
-    val outliers = entries.filter { it.amount >= outlierThreshold }.sortedByDescending { it.amount }
+    val threshold = if (median > 0L) median * 2 else Long.MAX_VALUE
+    val outliers = entries.filter { it.amount >= threshold }.sortedByDescending { it.amount }
 
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -244,8 +240,8 @@ private fun BudgetAnalysisView(context: Context) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                StatCard("Yozuvlar", "${entries.size} ta", Modifier.weight(1f))
-                StatCard("Umumiy summa", "$total", Modifier.weight(1f))
+                MetricCard("Yozuvlar", "${entries.size} ta", Modifier.weight(1f))
+                MetricCard("Jami", "$total", Modifier.weight(1f))
             }
         }
         item {
@@ -253,165 +249,24 @@ private fun BudgetAnalysisView(context: Context) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                StatCard("O‘rtacha (Mean)", "$avg", Modifier.weight(1f))
-                StatCard("Mediana", "$median", Modifier.weight(1f))
+                MetricCard("O‘rtacha", "$avg", Modifier.weight(1f))
+                MetricCard("Mediana", "$median", Modifier.weight(1f))
             }
         }
         item {
-            StatCard("Eng katta / Eng kichik", "$max / $min", Modifier.fillMaxWidth())
+            MetricCard("Eng katta / Eng kichik", "$maxVal / $minVal", Modifier.fillMaxWidth())
         }
-
         item {
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Kategoriya ulushi (%)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
         }
-
         items(grouped) { (name, sum) ->
-            val ratio = if (total > 0L) sum.toFloat() / total.toFloat() else 0f
+            val ratio = if (total > 0L) (sum.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
             val percent = (ratio * 100).toInt()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(name, fontWeight = FontWeight.SemiBold)
-                        Text("$sum ($percent%)")
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { ratio.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-
-        if (outliers.isNotEmpty()) {
-            item {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Outlier (odatdagidan keskin katta)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            items(outliers) { item ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = item.title,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                        Text(
-                            text = "${item.amount}",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuizView(quizzes: List<DataQuiz>) {
-    var index by remember { mutableIntStateOf(0) }
-    var selectedOption by remember { mutableStateOf<Int?>(null) }
-    val quiz = quizzes[index]
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Savol ${index + 1} / ${quizzes.size}",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = quiz.question,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                quiz.options.forEachIndexed { i, option ->
-                    val isSelected = selectedOption == i
-                    if (isSelected) {
-                        Button(
-                            onClick = { selectedOption = i },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                        ) {
-                            Text(option)
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = { selectedOption = i },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                        ) {
-                            Text(option)
-                        }
-                    }
-                }
-
-                if (selectedOption != null) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    val isCorrect = selectedOption == quiz.correctIndex
-                    Text(
-                        text = if (isCorrect) "To‘g‘ri! ${quiz.tip}" else "Noto‘g‘ri. ${quiz.tip}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isCorrect) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Button(
-                        onClick = {
-                            selectedOption = null
-                            index = (index + 1) % quizzes.size
-                        }
-                    ) {
-                        Text("Keyingi savol")
-                    }
-                }
-            }
-        }
-    }
-}
+                        modifier = Modifier.
