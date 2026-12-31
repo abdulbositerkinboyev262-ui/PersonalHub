@@ -90,5 +90,75 @@
     "quizOptions": ["Hashing", "Sorting", "Looping", "Filtering"],
     "correctOptionIndex": 0,
     "quizExplanation": "Hashing — ma’lumotni ortga qaytarib bo‘lmaydigan ko‘rinishga o‘tkazish jarayoni."
+  },
+,
+  {
+    "id": "cs_complexity_bigo",
+    "category": "Dasturlash",
+    "title": "Algoritm murakkabligi (Big-O)",
+    "readTime": "5 daq",
+    "summary": "O(1), O(log n), O(n), O(n^2)",
+    "analogy": "1000 ta kitob ichidan keraklisini sahifalab topish (O(n)) bilan lug‘atni o‘rtasidan bo‘lib qidirish (O(log n)) farqi.",
+    "eli5": "Ma’lumot ko‘payganda dastur qanchalik tez sekinlashishini ko‘rsatadigan o‘lchov.",
+    "theory": "Big-O kirish hajmi (n) oshganda vaqt yoki xotira qanday o‘sishini baholaydi. Bitta sikl odatda O(n), ichma-ich ikki sikl esa O(n^2) bo‘ladi.",
+    "whyNote": "Katta ma’lumotlarda yomon algoritm (O(n^2)) ilovani qotirib qo‘yishi mumkin.",
+    "commonMistake": "Kichik testda tez ishlagan kod katta bazada ham shunday ishlaydi deb o‘ylash.",
+    "vocab": [
+      "Complexity [kompleksiti] — Murakkablik",
+      "Loop [lup] — Sikl",
+      "Input [input] — Kirish ma’lumoti"
+    ],
+    "visualDiagram": "  n = 1000\n  ├── O(1)     ─► ~1 qadam\n  ├── O(log n) ─► ~10 qadam\n  ├── O(n)     ─► 1000 qadam\n  └── O(n^2)   ─► 1 000 000 qadam",
+    "exampleCode": "for (i in items) { /* O(n) */ }\nfor (i in items) for (j in items) { /* O(n^2) */ }",
+    "quizQuestion": "Ichma-ich ikkita sikl n elementni aylansa, vaqt murakkabligi qanday?",
+    "quizOptions": ["O(1)", "O(log n)", "O(n^2)", "O(2^n)"],
+    "correctOptionIndex": 2,
+    "quizExplanation": "Ichma-ich ikki sikl taxminan n × n = O(n^2) amal bajaradi."
+  },
+  {
+    "id": "cs_sql_joins",
+    "category": "Tarmoq & SQL",
+    "title": "SQL JOIN turlari",
+    "readTime": "5 daq",
+    "summary": "INNER JOIN va LEFT JOIN farqi",
+    "analogy": "Ikki ro‘yxatni umumiy ID bo‘yicha yonma-yon ulash: INNER faqat mosini, LEFT esa chapdagi hammasini olib chiqadi.",
+    "eli5": "JOIN ikkita jadvaldagi bog‘liq ma’lumotlarni bitta javobga birlashtiradi.",
+    "theory": "INNER JOIN faqat ikkala jadvalda ham mos kelgan qatorlarni qaytaradi. LEFT JOIN esa chap jadvaldagi barcha qatorlarni saqlab, mos kelmagan o‘ng qismini bo‘sh (NULL) qoldiradi.",
+    "whyNote": "Buyurtmasi yo‘q foydalanuvchilarni ham ko‘rish uchun LEFT JOIN ishlatiladi.",
+    "commonMistake": "Mos yozuvi kamayib ketganda sababini bilmay INNER o‘rniga LEFT yoki aksincha ishlatib qo‘yish.",
+    "vocab": [
+      "Table [teybl] — Jadval",
+      "Foreign key [forin ki] — Bog‘lovchi kalit",
+      "NULL [nal] — Bo‘sh qiymat"
+    ],
+    "visualDiagram": "  Users (LEFT) ──user_id──► Orders (RIGHT)\n  LEFT JOIN  ─► Hamma Users + mos Orders",
+    "exampleCode": "SELECT u.name, o.total\nFROM users u\nLEFT JOIN orders o ON u.id = o.user_id;",
+    "quizQuestion": "Chap jadvaldagi barcha qatorlarni saqlab qoluvchi JOIN qaysi?",
+    "quizOptions": ["INNER JOIN", "LEFT JOIN", "CROSS JOIN", "UNION"],
+    "correctOptionIndex": 1,
+    "quizExplanation": "LEFT JOIN chap jadvaldagi barcha yozuvlarni qaytaradi, o‘ngda mos kelmagani NULL bo‘ladi."
+  },
+  {
+    "id": "cs_http_status",
+    "category": "Tarmoq & SQL",
+    "title": "HTTP status kodlari",
+    "readTime": "4 daq",
+    "summary": "200, 401, 404 va 500 ma’nosi",
+    "analogy": "Po‘chtachi javobi: 200 — xat yetdi, 404 — manzil topilmadi, 500 — bo‘limda nosozlik.",
+    "eli5": "Server javob berayotganda ish muvaffaqiyatli o‘tganmi yoki qayerda xato bo‘lganini qisqa raqam bilan aytadi.",
+    "theory": "2xx muvaffaqiyatni (200 OK), 4xx mijoz/so‘rov xatosini (401 ruxsatsiz, 404 topilmadi), 5xx esa server ichki xatosini (500) bildiradi.",
+    "whyNote": "API yoki internet konverter ishlamay qolganda logdagi kod sababni darhol ko‘rsatadi.",
+    "commonMistake": "404 (manzil noto‘g‘ri) va 500 (server qulagan) ni bir xil muammo deb bilish.",
+    "vocab": [
+      "Request [rikvest] — So‘rov",
+      "Response [rispons] — Javob",
+      "Endpoint [endpoint] — API manzili"
+    ],
+    "visualDiagram": "  Client ──Request──► Server\n  Server ──[200 | 404 | 500]──► Client",
+    "exampleCode": "if (responseCode == 200) { parseData() }\nelse if (responseCode == 404) { showNotFound() }",
+    "quizQuestion": "So‘ralgan resurs serverda topilmaganda qaysi kod qaytadi?",
+    "quizOptions": ["201", "302", "404", "503"],
+    "correctOptionIndex": 2,
+    "quizExplanation": "404 Not Found — so‘ralgan manzil yoki resurs topilmaganini bildiradi."
   }
 ]
