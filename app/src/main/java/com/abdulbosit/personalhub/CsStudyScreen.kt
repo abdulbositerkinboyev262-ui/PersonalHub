@@ -1257,7 +1257,19 @@ private fun CsLessonDetailView(
 
         Button(
                     val quizPassed = selectedAnswer == lesson.correctOptionIndex
-        val canComplete = isCompleted || quizPassed
+val canComplete = isCompleted || quizPassed
+
+Button(
+    onClick = onToggleComplete,
+    enabled = canComplete,
+    modifier = Modifier.fillMaxWidth(),
+    colors = ButtonDefaults.buttonColors(
+        containerColor = if (isCompleted) Color(0xFF2E7D32) else lesson.accent
+    )
+) {
+    ...
+}
+
 
         Button(
             onClick = onToggleComplete,
