@@ -3,8 +3,6 @@ package com.abdulbosit.personalhub
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,16 +24,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
@@ -43,7 +37,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -739,25 +732,11 @@ fun CsStudyScreen() {
         }
 
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                categories.forEach { cat ->
-                    val labelText = when (cat) {
-                        "Sevimlilar" -> "Sevimlilar (${bookmarkedIds.size})"
-                        "Xatolarim" -> "Xatolarim (${mistakeIds.size})"
-                        else -> cat
-                    }
-                    FilterChip(
-                        selected = selectedCategory == cat,
-                        onClick = { selectedCategory = cat },
-                        label = { Text(labelText) }
-                    )
-                }
-            }
+            CsFilterBar(
+                categories = categories,
+                selectedCategory = selectedCategory,
+                onSelectCategory = { selectedCategory = it }
+            )
         }
 
         if (filteredLessons.isEmpty()) {
@@ -773,81 +752,30 @@ fun CsStudyScreen() {
             items(filteredLessons, key = { it.id }) { item ->
                 val done = item.id in completedIds
                 val saved = item.id in bookmarkedIds
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { openLesson(item) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    CsLessonCard(
+                        lesson = item,
+                        isCompleted = done,
+                        onClick = { openLesson(item) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = {
+                            val updated = bookmarkedIds.toMutableSet()
+                            if (saved) updated.remove(item.id) else updated.add(item.id)
+                            bookmarkedIds = updated
+                            saveStringSet(context, KEY_BOOKMARKS, updated)
+                        }
                     ) {
                         Icon(
-                            imageVector = if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                            contentDescription = null,
-                            tint = if (done) Color(0xFF2E7D32) else item.accent,
-                            modifier = Modifier.size(26.dp)
+                            imageVector = if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                            contentDescription = "Sevimli",
+                            tint = if (saved) Color(0xFFF57C00) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = item.accent.copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = item.category,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = item.accent,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
-                                Text(
-                                    text = item.readTime,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = item.summary,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                val updated = bookmarkedIds.toMutableSet()
-                                if (saved) updated.remove(item.id) else updated.add(item.id)
-                                bookmarkedIds = updated
-                                saveStringSet(context, KEY_BOOKMARKS, updated)
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                                contentDescription = "Sevimli",
-                                tint = if (saved) Color(0xFFF57C00) else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
@@ -867,9 +795,16 @@ private fun CsLessonDetailView(
 ) {
     val context = LocalContext.current
     var selectedAnswer by remember(lesson.id) { mutableStateOf<Int?>(null) }
+    var quizSubmitted by remember(lesson.id) { mutableStateOf(false) }
     var showEli5 by remember(lesson.id) { mutableStateOf(false) }
     var isSpeaking by remember(lesson.id) { mutableStateOf(false) }
     var ttsReady by remember { mutableStateOf(false) }
+    val vocabItems = remember(lesson.vocabList) {
+        lesson.vocabList.map { vocab ->
+            val parts = vocab.split(" — ", limit = 2)
+            parts[0] to parts.getOrElse(1) { "" }
+        }
+    }
 
     val tts = remember(context) {
         TextToSpeech(context) { status ->
@@ -1115,161 +1050,36 @@ private fun CsLessonDetailView(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Code,
-                        contentDescription = null,
-                        tint = Color(0xFF80CBC4),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Misol",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF80CBC4),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = lesson.exampleCode,
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFF1F5F9)
-                )
-            }
-        }
+        CsLessonCodeBlock(
+            title = "Misol",
+            code = lesson.exampleCode
+        )
 
-        if (lesson.vocabList.isNotEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Translate,
-                            contentDescription = null,
-                            tint = lesson.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Inglizcha IT lug‘at",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = lesson.accent
-                        )
-                    }
-                    lesson.vocabList.forEach { term ->
-                        Text(
-                            text = "• $term",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+        CsLessonVocabBlock(items = vocabItems)
+
+        CsLessonQuiz(
+            question = lesson.quizQuestion,
+            options = lesson.quizOptions,
+            selectedIndex = selectedAnswer,
+            correctIndex = lesson.correctOptionIndex,
+            isSubmitted = quizSubmitted,
+            onSelectOption = { selectedAnswer = it },
+            onSubmit = {
+                selectedAnswer?.let { answer ->
+                    quizSubmitted = true
+                    onQuizAnswered(answer == lesson.correctOptionIndex)
                 }
             }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+        if (quizSubmitted && lesson.quizExplanation.isNotBlank()) {
+            Text(
+                text = "Izoh: ${lesson.quizExplanation}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Tekshiruv savoli (+20 XP)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = lesson.accent
-                )
-                Text(
-                    text = lesson.quizQuestion,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                lesson.quizOptions.forEachIndexed { index, option ->
-                    val isSelected = selectedAnswer == index
-                    val isCorrect = index == lesson.correctOptionIndex
-                    val bgColor = when {
-                        selectedAnswer == null -> MaterialTheme.colorScheme.surface
-                        isSelected && isCorrect -> Color(0xFF2E7D32).copy(alpha = 0.18f)
-                        isSelected && !isCorrect -> Color(0xFFC62828).copy(alpha = 0.18f)
-                        isCorrect -> Color(0xFF2E7D32).copy(alpha = 0.12f)
-                        else -> MaterialTheme.colorScheme.surface
-                    }
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                selectedAnswer = index
-                                onQuizAnswered(index == lesson.correctOptionIndex)
-                            },
-                        color = bgColor,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = option,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                }
-                if (selectedAnswer != null) {
-                    val right = selectedAnswer == lesson.correctOptionIndex
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (right) Color(0xFF2E7D32).copy(alpha = 0.10f) else Color(0xFFC62828).copy(alpha = 0.10f)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = if (right) "To‘g‘ri javob! (+20 XP)" else "Noto‘g‘ri — xato 'Xatolarim' bo‘limiga saqlandi.",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (right) Color(0xFF2E7D32) else Color(0xFFC62828)
-                            )
-                            if (lesson.quizExplanation.isNotBlank()) {
-                                Text(
-                                    text = "Izoh: ${lesson.quizExplanation}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
 
-        val quizPassed = selectedAnswer == lesson.correctOptionIndex
+        val quizPassed = quizSubmitted && selectedAnswer == lesson.correctOptionIndex
         val canComplete = isCompleted || quizPassed
 
         Button(
