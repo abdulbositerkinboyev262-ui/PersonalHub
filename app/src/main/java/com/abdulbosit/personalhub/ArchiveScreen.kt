@@ -17,26 +17,38 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 @Composable
 fun ArchiveScreen() {
     val context = LocalContext.current
-    var items by remember { mutableStateOf(ArchiveHelper.loadAll(context)) }
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf(emptyList<ArchiveItem>()) }
+    var isLoaded by remember { mutableStateOf(false) }
+    var isBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(context) {
+        items = HubBackgroundTasks.runIo(context, ArchiveHelper::loadAll)
+        isLoaded = true
+    }
 
     Column(
         modifier = Modifier
@@ -63,9 +75,10 @@ fun ArchiveScreen() {
             if (items.isNotEmpty()) {
                 TextButton(
                     onClick = {
-                        ArchiveHelper.emptyArchive(context)
                         items = emptyList()
-                    }
+                        HubBackgroundTasks.persist(context, ArchiveHelper::emptyArchive)
+                    },
+                    enabled = !isBusy
                 ) {
                     Text("Tozalash")
                 }
@@ -74,7 +87,14 @@ fun ArchiveScreen() {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (items.isEmpty()) {
+        if (!isLoaded) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        } else if (items.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -112,9 +132,21 @@ fun ArchiveScreen() {
                             ) {
                                 Button(
                                     onClick = {
-                                        ArchiveHelper.restore(context, item)
-                                        items = ArchiveHelper.loadAll(context)
+                                        if (!isBusy) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    items = HubBackgroundTasks.runIo(context) {
+                                                        ArchiveHelper.restore(it, item)
+                                                        ArchiveHelper.loadAll(it)
+                                                    }
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
                                     },
+                                    enabled = !isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(Icons.Filled.Restore, contentDescription = null)
@@ -123,9 +155,21 @@ fun ArchiveScreen() {
                                 }
                                 OutlinedButton(
                                     onClick = {
-                                        ArchiveHelper.deletePermanently(context, item.id)
-                                        items = ArchiveHelper.loadAll(context)
+                                        if (!isBusy) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    items = HubBackgroundTasks.runIo(context) {
+                                                        ArchiveHelper.deletePermanently(it, item.id)
+                                                        ArchiveHelper.loadAll(it)
+                                                    }
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
                                     },
+                                    enabled = !isBusy,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(Icons.Filled.DeleteForever, contentDescription = null)
