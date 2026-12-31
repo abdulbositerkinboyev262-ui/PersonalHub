@@ -55,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -472,6 +473,13 @@ fun CsStudyScreen() {
     var activeLesson by remember { mutableStateOf<CsLesson?>(null) }
     var isSyncing by remember { mutableStateOf(false) }
     var syncStatus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        val res = fetchAndCacheRemoteLessons(context)
+        res.onSuccess { list ->
+            remoteLessons = list
+        }
+    }
 
     val allLessons = remember(remoteLessons) { mergeLessons(offlineCsLessons, remoteLessons) }
     val totalXp = completedIds.size * 50 + quizBonusIds.size * 20
