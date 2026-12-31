@@ -804,7 +804,7 @@ fun CsStudyScreen() {
                             Text(
                                 text = item.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeigh t.Bold
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = item.summary,
