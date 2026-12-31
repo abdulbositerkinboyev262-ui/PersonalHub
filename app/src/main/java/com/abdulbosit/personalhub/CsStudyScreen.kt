@@ -804,5 +804,459 @@ fun CsStudyScreen() {
                             Text(
                                 text = item.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeigh
+                                fontWeight = FontWeigh t.Bold
+                            )
+                            Text(
+                                text = item.summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val updated = bookmarkedIds.toMutableSet()
+                                if (saved) updated.remove(item.id) else updated.add(item.id)
+                                bookmarkedIds = updated
+                                saveStringSet(context, KEY_BOOKMARKS, updated)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                                contentDescription = "Sevimli",
+                                tint = if (saved) Color(0xFFF57C00) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CsLessonDetailView(
+    lesson: CsLesson,
+    isCompleted: Boolean,
+    isBookmarked: Boolean,
+    onToggleComplete: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onQuizAnswered: (Boolean) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedAnswer by remember(lesson.id) { mutableStateOf<Int?>(null) }
+    var showEli5 by remember(lesson.id) { mutableStateOf(false) }
+    var isSpeaking by remember(lesson.id) { mutableStateOf(false) }
+    var ttsReady by remember { mutableStateOf(false) }
+
+    val tts = remember(context) {
+        TextToSpeech(context) { status ->
+            ttsReady = (status == TextToSpeech.SUCCESS)
+        }
+    }
+    DisposableEffect(tts) {
+        onDispose {
+            tts.stop()
+            tts.shutdown()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(onClick = {
+                tts.stop()
+                isSpeaking = false
+                onBack()
+            }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Orqaga")
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = {
+                    if (isSpeaking) {
+                        tts.stop()
+                        isSpeaking = false
+                    } else if (ttsReady) {
+                        val uzLocale = Locale("uz", "UZ")
+                        val res = tts.setLanguage(uzLocale)
+                        if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            tts.setLanguage(Locale.US)
+                        }
+                        val speechText = "${lesson.title}. ${lesson.analogy}. ${lesson.theory}"
+                        tts.speak(speechText, TextToSpeech.QUEUE_FLUSH, null, lesson.id)
+                        isSpeaking = true
+                    }
+                }) {
+                    Icon(
+                        imageVector = if (isSpeaking) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = "Eshitish",
+                        tint = if (isSpeaking) Color(0xFFC62828) else lesson.accent
+                    )
+                }
+                IconButton(onClick = onToggleBookmark) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        contentDescription = "Saqlash",
+                        tint = if (isBookmarked) Color(0xFFF57C00) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = lesson.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold
+        )
+
+        if (lesson.analogy.isNotBlank()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9))
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Hayotiy misol (Analogiya)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1B5E20)
+                    )
+                    Text(
+                        text = lesson.analogy,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF2E7D32)
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            Text(
+                text = lesson.theory,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+
+        if (lesson.eli5.isNotBlank()) {
+            OutlinedButton(
+                onClick = { showEli5 = !showEli5 },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(if (showEli5) "Oddiy izohni yashirish" else "Tushunmadim — yanada soddaroq")
+            }
+            if (showEli5) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFE3F2FD)
+                ) {
+                    Text(
+                        text = lesson.eli5,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF0D47A1),
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+        }
+
+        if (lesson.whyNote.isNotBlank()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1))
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lightbulb,
+                        contentDescription = null,
+                        tint = Color(0xFFF57C00),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Nega bu muhim?",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFE65100)
+                        )
+                        Text(
+                            text = lesson.whyNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF4E342E)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (lesson.commonMistake.isNotBlank()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WarningAmber,
+                        contentDescription = null,
+                        tint = Color(0xFFC62828),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Eng ko‘p uchraydigan xato",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFB71C1C)
+                        )
+                        Text(
+                            text = lesson.commonMistake,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF4A1414)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (lesson.visualDiagram.isNotBlank()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A))
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ViewModule,
+                            contentDescription = null,
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Vizual sxema",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF38BDF8),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = lesson.visualDiagram,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFE2E8F0)
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Code,
+                        contentDescription = null,
+                        tint = Color(0xFF80CBC4),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Misol",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF80CBC4),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Text(
+                    text = lesson.exampleCode,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFF1F5F9)
+                )
+            }
+        }
+
+        if (lesson.vocabList.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Translate,
+                            contentDescription = null,
+                            tint = lesson.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Inglizcha IT lug‘at",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = lesson.accent
+                        )
+                    }
+                    lesson.vocabList.forEach { term ->
+                        Text(
+                            text = "• $term",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Tekshiruv savoli (+20 XP)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = lesson.accent
+                )
+                Text(
+                    text = lesson.quizQuestion,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                lesson.quizOptions.forEachIndexed { index, option ->
+                    val isSelected = selectedAnswer == index
+                    val isCorrect = index == lesson.correctOptionIndex
+                    val bgColor = when {
+                        selectedAnswer == null -> MaterialTheme.colorScheme.surface
+                        isSelected && isCorrect -> Color(0xFF2E7D32).copy(alpha = 0.18f)
+                        isSelected && !isCorrect -> Color(0xFFC62828).copy(alpha = 0.18f)
+                        isCorrect -> Color(0xFF2E7D32).copy(alpha = 0.12f)
+                        else -> MaterialTheme.colorScheme.surface
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                selectedAnswer = index
+                                onQuizAnswered(index == lesson.correctOptionIndex)
+                            },
+                        color = bgColor,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = option,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                if (selectedAnswer != null) {
+                    val right = selectedAnswer == lesson.correctOptionIndex
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (right) Color(0xFF2E7D32).copy(alpha = 0.10f) else Color(0xFFC62828).copy(alpha = 0.10f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (right) "To‘g‘ri javob! (+20 XP)" else "Noto‘g‘ri — xato 'Xatolarim' bo‘limiga saqlandi.",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (right) Color(0xFF2E7D32) else Color(0xFFC62828)
+                            )
+                            if (lesson.quizExplanation.isNotBlank()) {
+                                Text(
+                                    text = "Izoh: ${lesson.quizExplanation}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = onToggleComplete,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isCompleted) Color(0xFF2E7D32) else lesson.accent
+            )
+        ) {
+            Text(if (isCompleted) "O‘qib tugatilgan ✓ (+50 XP)" else "Tugatildi deb belgilash (+50 XP)")
+        }
+    }
+}
+
              
