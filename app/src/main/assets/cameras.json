@@ -1,0 +1,38 @@
+[
+  {
+    "id": "kuala-lumpur-klcc",
+    "city": "Kuala Lumpur",
+    "title": "KLCC va Petronas minoralari",
+    "address": "Kuala Lumpur City Centre, 50088 Kuala Lumpur, Malaysia",
+    "lat": 3.1579,
+    "lng": 101.7116,
+    "streamUrl": "https://www.youtube.com/results?search_query=Kuala+Lumpur+live+webcam"
+  },
+  {
+    "id": "new-york-times-square",
+    "city": "New York",
+    "title": "Times Square",
+    "address": "Times Square, Manhattan, NY 10036, United States",
+    "lat": 40.758,
+    "lng": -73.9855,
+    "streamUrl": "https://www.youtube.com/results?search_query=Times+Square+live+webcam"
+  },
+  {
+    "id": "tokyo-shibuya",
+    "city": "Tokyo",
+    "title": "Shibuya Crossing",
+    "address": "Shibuya Scramble Crossing, Shibuya City, Tokyo, Japan",
+    "lat": 35.6595,
+    "lng": 139.7005,
+    "streamUrl": "https://www.youtube.com/results?search_query=Shibuya+Crossing+live+webcam"
+  },
+  {
+    "id": "london-abbey-road",
+    "city": "London",
+    "title": "Abbey Road",
+    "address": "Abbey Road, London NW8 9AY, United Kingdom",
+    "lat": 51.5321,
+    "lng": -0.1779,
+    "streamUrl": "https://www.youtube.com/results?search_query=Abbey+Road+live+webcam"
+  }
+]
