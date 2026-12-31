@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,11 +74,15 @@ private fun openCameraUrl(context: Context, rawUrl: String) {
 @Composable
 fun CamerasScreen() {
     val context = LocalContext.current
-    val cameras = remember {
-        mutableStateListOf<CameraEntry>().apply { addAll(loadCameras(context)) }
-    }
+    val cameras = remember { mutableStateListOf<CameraEntry>() }
+    var isLoaded by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+
+    LaunchedEffect(context) {
+        cameras.addAll(HubBackgroundTasks.runIo(context, ::loadCameras))
+        isLoaded = true
+    }
 
     Column(
         modifier = Modifier
@@ -111,14 +116,16 @@ fun CamerasScreen() {
             Button(
                 onClick = {
                     val cleanUrl = url.trim()
-                    if (cleanUrl.isNotEmpty()) {
+                    if (isLoaded && cleanUrl.isNotEmpty()) {
                         val cleanName = name.trim().ifEmpty { "Kamera ${cameras.size + 1}" }
                         cameras.add(0, CameraEntry(cleanName, cleanUrl))
-                        saveCameras(context, cameras)
+                        val snapshot = cameras.toList()
+                        HubBackgroundTasks.persist(context) { saveCameras(it, snapshot) }
                         name = ""
                         url = ""
                     }
-                }
+                },
+                enabled = isLoaded
             ) {
                 Text("Qo‘shish")
             }
@@ -154,7 +161,8 @@ fun CamerasScreen() {
                         IconButton(
                             onClick = {
                                 cameras.removeAt(index)
-                                saveCameras(context, cameras)
+                                val snapshot = cameras.toList()
+                                HubBackgroundTasks.persist(context) { saveCameras(it, snapshot) }
                             }
                         ) {
                             Icon(Icons.Filled.Delete, contentDescription = "O‘chirish")

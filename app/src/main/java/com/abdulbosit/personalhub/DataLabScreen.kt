@@ -15,12 +15,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +50,58 @@ private data class DataQuiz(
     val correctIndex: Int,
     val tip: String
 )
+
+private data class BudgetSummary(
+    val count: Int,
+    val total: Long,
+    val average: Long,
+    val median: Long,
+    val max: Long,
+    val min: Long,
+    val grouped: List<Pair<String, Long>>,
+    val outliers: List<ExpenseEntry>
+)
+
+private fun loadBudgetSummary(context: Context): BudgetSummary {
+    val raw = context.getSharedPreferences("personalhub_budget", Context.MODE_PRIVATE)
+        .getString("expenses_list", "") ?: ""
+    if (raw.isBlank()) return BudgetSummary(0, 0, 0, 0, 0, 0, emptyList(), emptyList())
+
+    val entries = raw.split("\u001E").mapNotNull { row ->
+        val parts = row.split("\u001F")
+        val amount = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+        val title = parts.getOrNull(0)?.trim().orEmpty().ifBlank { "Boshqa" }
+        ExpenseEntry(title = title, amount = amount)
+    }
+    if (entries.isEmpty()) return BudgetSummary(0, 0, 0, 0, 0, 0, emptyList(), emptyList())
+
+    val amounts = entries.map { it.amount }
+    val total = amounts.sum()
+    val sorted = amounts.sorted()
+    val median = if (sorted.size % 2 == 1) {
+        sorted[sorted.size / 2]
+    } else {
+        (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+    }
+    val grouped = entries
+        .groupBy { it.title }
+        .mapValues { (_, list) -> list.sumOf { it.amount } }
+        .toList()
+        .sortedByDescending { it.second }
+    val threshold = if (median > 0L) median * 2 else Long.MAX_VALUE
+    val outliers = entries.filter { it.amount >= threshold }.sortedByDescending { it.amount }
+
+    return BudgetSummary(
+        count = entries.size,
+        total = total,
+        average = total / entries.size,
+        median = median,
+        max = sorted.last(),
+        min = sorted.first(),
+        grouped = grouped,
+        outliers = outliers
+    )
+}
 
 @Composable
 fun DataLabScreen() {
@@ -181,22 +235,19 @@ fun DataLabScreen() {
 
 @Composable
 private fun BudgetAnalysisTab(context: Context) {
-    val entries = remember(context) {
-        val raw = context.getSharedPreferences("personalhub_budget", Context.MODE_PRIVATE)
-            .getString("expenses_list", "") ?: ""
-        if (raw.isBlank()) {
-            emptyList()
-        } else {
-            raw.split("\u001E").mapNotNull { row ->
-                val parts = row.split("\u001F")
-                val amount = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
-                val title = parts.getOrNull(0)?.trim().orEmpty().ifBlank { "Boshqa" }
-                ExpenseEntry(title = title, amount = amount)
-            }
-        }
+    var summary by remember(context) { mutableStateOf<BudgetSummary?>(null) }
+
+    LaunchedEffect(context) {
+        summary = HubBackgroundTasks.runIo(context, ::loadBudgetSummary)
     }
 
-    if (entries.isEmpty()) {
+    val data = summary
+    if (data == null) {
+        CircularProgressIndicator()
+        return
+    }
+
+    if (data.count == 0) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Hozircha ma’lumot yo‘q", style = MaterialTheme.typography.titleMedium)
@@ -210,27 +261,6 @@ private fun BudgetAnalysisTab(context: Context) {
         return
     }
 
-    val amounts = entries.map { it.amount }
-    val total = amounts.sum()
-    val avg = total / amounts.size
-    val sorted = amounts.sorted()
-    val median = if (sorted.size % 2 == 1) {
-        sorted[sorted.size / 2]
-    } else {
-        (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
-    }
-    val maxVal = sorted.last()
-    val minVal = sorted.first()
-
-    val grouped = entries
-        .groupBy { it.title }
-        .mapValues { (_, list) -> list.sumOf { it.amount } }
-        .entries
-        .sortedByDescending { it.value }
-
-    val threshold = if (median > 0L) median * 2 else Long.MAX_VALUE
-    val outliers = entries.filter { it.amount >= threshold }.sortedByDescending { it.amount }
-
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(bottom = 16.dp)
@@ -240,8 +270,8 @@ private fun BudgetAnalysisTab(context: Context) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MetricCard("Yozuvlar", "${entries.size} ta", Modifier.weight(1f))
-                MetricCard("Jami", "$total", Modifier.weight(1f))
+                MetricCard("Yozuvlar", "${data.count} ta", Modifier.weight(1f))
+                MetricCard("Jami", "${data.total}", Modifier.weight(1f))
             }
         }
         item {
@@ -249,12 +279,16 @@ private fun BudgetAnalysisTab(context: Context) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MetricCard("O‘rtacha", "$avg", Modifier.weight(1f))
-                MetricCard("Mediana", "$median", Modifier.weight(1f))
+                MetricCard("O‘rtacha", "${data.average}", Modifier.weight(1f))
+                MetricCard("Mediana", "${data.median}", Modifier.weight(1f))
             }
         }
         item {
-            MetricCard("Eng katta / Eng kichik", "$maxVal / $minVal", Modifier.fillMaxWidth())
+            MetricCard(
+                "Eng katta / Eng kichik",
+                "${data.max} / ${data.min}",
+                Modifier.fillMaxWidth()
+            )
         }
         item {
             Text(
@@ -263,8 +297,12 @@ private fun BudgetAnalysisTab(context: Context) {
                 fontWeight = FontWeight.Bold
             )
         }
-        items(grouped) { (name, sum) ->
-            val ratio = if (total > 0L) (sum.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+        items(data.grouped) { (name, sum) ->
+            val ratio = if (data.total > 0L) {
+                (sum.toFloat() / data.total.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
             val percent = (ratio * 100).toInt()
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -283,7 +321,7 @@ private fun BudgetAnalysisTab(context: Context) {
                 }
             }
         }
-        if (outliers.isNotEmpty()) {
+        if (data.outliers.isNotEmpty()) {
             item {
                 Text(
                     text = "Outlier (keskin katta xarajat)",
@@ -292,7 +330,7 @@ private fun BudgetAnalysisTab(context: Context) {
                     color = MaterialTheme.colorScheme.error
                 )
             }
-            items(outliers) { item ->
+            items(data.outliers) { item ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(

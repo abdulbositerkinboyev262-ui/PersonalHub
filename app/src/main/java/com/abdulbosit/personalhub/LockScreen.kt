@@ -38,10 +38,11 @@ private enum class LockMode {
 
 @Composable
 fun LockScreen(
+    isPinSet: Boolean,
     onUnlocked: () -> Unit
 ) {
     val context = LocalContext.current
-    val initialMode = if (SecurityHelper.isPinSet(context)) LockMode.UNLOCK else LockMode.SETUP
+    val initialMode = if (isPinSet) LockMode.UNLOCK else LockMode.SETUP
     var mode by remember { mutableStateOf(initialMode) }
 
     var pin by remember { mutableStateOf("") }

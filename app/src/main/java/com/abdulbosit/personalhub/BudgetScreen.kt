@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,13 +63,17 @@ private fun saveExpenses(context: Context, list: List<ExpenseItem>) {
 @Composable
 fun BudgetScreen() {
     val context = LocalContext.current
-    val items = remember {
-        mutableStateListOf<ExpenseItem>().apply { addAll(loadExpenses(context)) }
-    }
+    val items = remember { mutableStateListOf<ExpenseItem>() }
+    var isLoaded by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
 
-    val total = items.sumOf { it.amount }
+    LaunchedEffect(context) {
+        items.addAll(HubBackgroundTasks.runIo(context, ::loadExpenses))
+        isLoaded = true
+    }
+
+    val total by remember { derivedStateOf { items.sumOf { it.amount } } }
 
     Column(
         modifier = Modifier
@@ -120,14 +126,16 @@ fun BudgetScreen() {
             Button(
                 onClick = {
                     val amt = amountText.toLongOrNull()
-                    if (amt != null && amt > 0) {
+                    if (isLoaded && amt != null && amt > 0) {
                         val cleanLabel = label.trim().ifEmpty { "Xarajat" }
                         items.add(0, ExpenseItem(cleanLabel, amt))
-                        saveExpenses(context, items)
+                        val snapshot = items.toList()
+                        HubBackgroundTasks.persist(context) { saveExpenses(it, snapshot) }
                         label = ""
                         amountText = ""
                     }
-                }
+                },
+                enabled = isLoaded
             ) {
                 Text("Qo‘shish")
             }
@@ -154,7 +162,8 @@ fun BudgetScreen() {
                         IconButton(
                             onClick = {
                                 items.removeAt(index)
-                                saveExpenses(context, items)
+                                val snapshot = items.toList()
+                                HubBackgroundTasks.persist(context) { saveExpenses(it, snapshot) }
                             }
                         ) {
                             Icon(Icons.Filled.Delete, contentDescription = "O‘chirish")

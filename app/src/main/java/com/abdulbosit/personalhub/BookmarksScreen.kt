@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,11 +82,15 @@ private fun openBookmark(context: Context, rawUrl: String) {
 fun BookmarksScreen() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val bookmarks = remember {
-        mutableStateListOf<BookmarkItem>().apply { addAll(loadBookmarks(context)) }
-    }
+    val bookmarks = remember { mutableStateListOf<BookmarkItem>() }
+    var isLoaded by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+
+    LaunchedEffect(context) {
+        bookmarks.addAll(HubBackgroundTasks.runIo(context, ::loadBookmarks))
+        isLoaded = true
+    }
 
     Column(
         modifier = Modifier
@@ -119,14 +124,16 @@ fun BookmarksScreen() {
             Button(
                 onClick = {
                     val cleanUrl = url.trim()
-                    if (cleanUrl.isNotEmpty()) {
+                    if (isLoaded && cleanUrl.isNotEmpty()) {
                         val cleanTitle = title.trim().ifEmpty { "Havola ${bookmarks.size + 1}" }
                         bookmarks.add(0, BookmarkItem(cleanTitle, cleanUrl))
-                        saveBookmarks(context, bookmarks)
+                        val snapshot = bookmarks.toList()
+                        HubBackgroundTasks.persist(context) { saveBookmarks(it, snapshot) }
                         title = ""
                         url = ""
                     }
-                }
+                },
+                enabled = isLoaded
             ) {
                 Text("Saqlash")
             }
@@ -170,7 +177,8 @@ fun BookmarksScreen() {
                         IconButton(
                             onClick = {
                                 bookmarks.removeAt(index)
-                                saveBookmarks(context, bookmarks)
+                                val snapshot = bookmarks.toList()
+                                HubBackgroundTasks.persist(context) { saveBookmarks(it, snapshot) }
                             }
                         ) {
                             Icon(Icons.Filled.Delete, contentDescription = "O‘chirish")

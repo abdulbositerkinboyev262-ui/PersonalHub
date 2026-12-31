@@ -10,23 +10,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 private fun buildBackupText(context: Context): String {
     val sb = StringBuilder()
@@ -95,7 +100,15 @@ private fun buildBackupText(context: Context): String {
 fun BackupScreen() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var preview by remember { mutableStateOf(buildBackupText(context)) }
+    val scope = rememberCoroutineScope()
+    var preview by remember { mutableStateOf("Zaxira nusxasi tayyorlanmoqda...") }
+    var isLoaded by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(context) {
+        preview = HubBackgroundTasks.runIo(context, ::buildBackupText)
+        isLoaded = true
+    }
 
     Column(
         modifier = Modifier
@@ -114,16 +127,36 @@ fun BackupScreen() {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
-                onClick = { preview = buildBackupText(context) },
+                onClick = {
+                    if (!isRefreshing) {
+                        scope.launch {
+                            isRefreshing = true
+                            try {
+                                preview = HubBackgroundTasks.runIo(context, ::buildBackupText)
+                            } finally {
+                                isRefreshing = false
+                            }
+                        }
+                    }
+                },
+                enabled = isLoaded && !isRefreshing,
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Yangilash")
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("Yangilash")
+                }
             }
             Button(
                 onClick = {
                     clipboard.setText(AnnotatedString(preview))
                     Toast.makeText(context, "Zaxira nusxalandi", Toast.LENGTH_SHORT).show()
                 },
+                enabled = isLoaded,
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Nusxalash")

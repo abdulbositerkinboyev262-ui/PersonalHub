@@ -22,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,12 +63,16 @@ private fun saveTasks(context: Context, list: List<TaskItem>) {
 @Composable
 fun ChecklistScreen() {
     val context = LocalContext.current
-    val tasks = remember {
-        mutableStateListOf<TaskItem>().apply { addAll(loadTasks(context)) }
-    }
+    val tasks = remember { mutableStateListOf<TaskItem>() }
+    var isLoaded by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
 
-    val doneCount = tasks.count { it.done }
+    LaunchedEffect(context) {
+        tasks.addAll(HubBackgroundTasks.runIo(context, ::loadTasks))
+        isLoaded = true
+    }
+
+    val doneCount by remember { derivedStateOf { tasks.count { it.done } } }
 
     Column(
         modifier = Modifier
@@ -95,12 +101,14 @@ fun ChecklistScreen() {
             Button(
                 onClick = {
                     val text = draft.trim()
-                    if (text.isNotEmpty()) {
+                    if (isLoaded && text.isNotEmpty()) {
                         tasks.add(0, TaskItem(text, false))
-                        saveTasks(context, tasks)
+                        val snapshot = tasks.toList()
+                        HubBackgroundTasks.persist(context) { saveTasks(it, snapshot) }
                         draft = ""
                     }
-                }
+                },
+                enabled = isLoaded
             ) {
                 Text("Qo‘shish")
             }
@@ -124,7 +132,8 @@ fun ChecklistScreen() {
                             checked = item.done,
                             onCheckedChange = { checked ->
                                 tasks[index] = item.copy(done = checked)
-                                saveTasks(context, tasks)
+                                val snapshot = tasks.toList()
+                                HubBackgroundTasks.persist(context) { saveTasks(it, snapshot) }
                             }
                         )
                         Text(
@@ -135,7 +144,8 @@ fun ChecklistScreen() {
                         IconButton(
                             onClick = {
                                 tasks.removeAt(index)
-                                saveTasks(context, tasks)
+                                val snapshot = tasks.toList()
+                                HubBackgroundTasks.persist(context) { saveTasks(it, snapshot) }
                             }
                         ) {
                             Icon(Icons.Filled.Delete, contentDescription = "O‘chirish")

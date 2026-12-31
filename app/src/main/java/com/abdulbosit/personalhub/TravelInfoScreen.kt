@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,11 +65,15 @@ private fun saveTravelInfo(context: Context, list: List<TravelInfoItem>) {
 fun TravelInfoScreen() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val items = remember {
-        mutableStateListOf<TravelInfoItem>().apply { addAll(loadTravelInfo(context)) }
-    }
+    val items = remember { mutableStateListOf<TravelInfoItem>() }
+    var isLoaded by remember { mutableStateOf(false) }
     var label by remember { mutableStateOf("") }
     var value by remember { mutableStateOf("") }
+
+    LaunchedEffect(context) {
+        items.addAll(HubBackgroundTasks.runIo(context, ::loadTravelInfo))
+        isLoaded = true
+    }
 
     Column(
         modifier = Modifier
@@ -106,14 +111,16 @@ fun TravelInfoScreen() {
             Button(
                 onClick = {
                     val cleanVal = value.trim()
-                    if (cleanVal.isNotEmpty()) {
+                    if (isLoaded && cleanVal.isNotEmpty()) {
                         val cleanLabel = label.trim().ifEmpty { "Ma’lumot" }
                         items.add(0, TravelInfoItem(cleanLabel, cleanVal))
-                        saveTravelInfo(context, items)
+                        val snapshot = items.toList()
+                        HubBackgroundTasks.persist(context) { saveTravelInfo(it, snapshot) }
                         label = ""
                         value = ""
                     }
-                }
+                },
+                enabled = isLoaded
             ) {
                 Text("Saqlash")
             }
@@ -148,7 +155,8 @@ fun TravelInfoScreen() {
                         IconButton(
                             onClick = {
                                 items.removeAt(index)
-                                saveTravelInfo(context, items)
+                                val snapshot = items.toList()
+                                HubBackgroundTasks.persist(context) { saveTravelInfo(it, snapshot) }
                             }
                         ) {
                             Icon(Icons.Filled.Delete, contentDescription = "O‘chirish")

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,11 +102,36 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PersonalHubApp() {
     val context = LocalContext.current
-    var isUnlocked by remember { mutableStateOf(!SecurityHelper.isLockEnabled(context)) }
+    var isUnlocked by remember { mutableStateOf<Boolean?>(null) }
+    var isPinActive by remember { mutableStateOf(false) }
     var currentSection by remember { mutableStateOf(HubSection.HOME) }
 
-    if (!isUnlocked) {
-        LockScreen(onUnlocked = { isUnlocked = true })
+    LaunchedEffect(context) {
+        val securityState = HubBackgroundTasks.runIo(context) { appContext ->
+            SecurityHelper.isLockEnabled(appContext) to SecurityHelper.isPinSet(appContext)
+        }
+        isUnlocked = !securityState.first
+        isPinActive = securityState.second
+    }
+
+    if (isUnlocked == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    if (isUnlocked == false) {
+        LockScreen(
+            isPinSet = isPinActive,
+            onUnlocked = {
+                isPinActive = true
+                isUnlocked = true
+            }
+        )
         return
     }
 
@@ -130,8 +157,10 @@ private fun PersonalHubApp() {
                 actions = {
                     IconButton(
                         onClick = {
-                            if (SecurityHelper.isPinSet(context)) {
-                                SecurityHelper.setLockEnabled(context, true)
+                            if (isPinActive) {
+                                HubBackgroundTasks.persist(context) {
+                                    SecurityHelper.setLockEnabled(it, true)
+                                }
                             }
                             isUnlocked = false
                         }
@@ -175,7 +204,7 @@ private fun PersonalHubApp() {
             when (currentSection) {
                 HubSection.HOME -> RichHomeScreen(
                     context = context,
-                    isPinActive = SecurityHelper.isPinSet(context),
+                    isPinActive = isPinActive,
                     onSelect = { currentSection = it }
                 )
                 HubSection.NOTES -> NotesScreen()
@@ -201,15 +230,21 @@ private fun RichHomeScreen(
     isPinActive: Boolean,
     onSelect: (HubSection) -> Unit
 ) {
-    val notesCount = remember(context) {
-        val raw = context.getSharedPreferences("personalhub_notes", Context.MODE_PRIVATE)
-            .getString("notes_list", "") ?: ""
-        if (raw.isBlank()) "0 ta" else "${raw.split("\u001E").size} ta"
-    }
-    val budgetCount = remember(context) {
-        val raw = context.getSharedPreferences("personalhub_budget", Context.MODE_PRIVATE)
-            .getString("expenses_list", "") ?: ""
-        if (raw.isBlank()) "0" else "${raw.split("\u001E").size}"
+    var notesCount by remember { mutableStateOf("...") }
+    var budgetCount by remember { mutableStateOf("...") }
+
+    LaunchedEffect(context) {
+        val counts = HubBackgroundTasks.runIo(context) { appContext ->
+            val notesRaw = appContext.getSharedPreferences("personalhub_prefs", Context.MODE_PRIVATE)
+                .getString("notes_list", "") ?: ""
+            val budgetRaw = appContext.getSharedPreferences("personalhub_budget", Context.MODE_PRIVATE)
+                .getString("expenses_list", "") ?: ""
+            val noteCount = notesRaw.split("\u001E").count { it.isNotBlank() }
+            val expenseCount = budgetRaw.split("\u001E").count { it.isNotBlank() }
+            noteCount to expenseCount
+        }
+        notesCount = "${counts.first} ta"
+        budgetCount = "${counts.second}"
     }
 
     val kundalikItems = listOf(

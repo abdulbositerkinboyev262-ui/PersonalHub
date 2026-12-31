@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,16 +57,22 @@ private fun saveNotes(context: Context, notes: List<String>) {
 fun NotesScreen() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val notes = remember {
-        mutableStateListOf<String>().apply { addAll(loadNotes(context)) }
-    }
+    val notes = remember { mutableStateListOf<String>() }
+    var isLoaded by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
 
-    val filteredNotes = remember(notes.toList(), query) {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) notes.toList()
-        else notes.filter { it.lowercase().contains(q) }
+    LaunchedEffect(context) {
+        notes.addAll(HubBackgroundTasks.runIo(context, ::loadNotes))
+        isLoaded = true
+    }
+
+    val filteredNotes by remember {
+        derivedStateOf {
+            val q = query.trim().lowercase()
+            if (q.isEmpty()) notes.toList()
+            else notes.filter { it.lowercase().contains(q) }
+        }
     }
 
     Column(
@@ -99,12 +107,14 @@ fun NotesScreen() {
             Button(
                 onClick = {
                     val text = draft.trim()
-                    if (text.isNotEmpty()) {
+                    if (isLoaded && text.isNotEmpty()) {
                         notes.add(0, text)
-                        saveNotes(context, notes)
+                        val snapshot = notes.toList()
+                        HubBackgroundTasks.persist(context) { saveNotes(it, snapshot) }
                         draft = ""
                     }
-                }
+                },
+                enabled = isLoaded
             ) {
                 Text("Saqlash")
             }
@@ -141,7 +151,8 @@ fun NotesScreen() {
                                 val realIndex = notes.indexOf(item)
                                 if (realIndex >= 0) {
                                     notes.removeAt(realIndex)
-                                    saveNotes(context, notes)
+                                    val snapshot = notes.toList()
+                                    HubBackgroundTasks.persist(context) { saveNotes(it, snapshot) }
                                 }
                             }
                         ) {
