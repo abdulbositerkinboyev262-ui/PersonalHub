@@ -349,5 +349,460 @@ private fun parseLessonsJson(jsonText: String): List<CsLesson> {
                 theory = obj.getString("theory"),
                 whyNote = obj.optString("whyNote", ""),
                 commonMistake = obj.optString("commonMistake", ""),
-                vocabList = vocabList,
+                                vocabList = vocabList,
+                visualDiagram = obj.optString("visualDiagram", ""),
+                exampleCode = obj.optString("exampleCode", ""),
+                quizQuestion = obj.getString("quizQuestion"),
+                quizOptions = options,
+                correctOptionIndex = obj.optInt("correctOptionIndex", 0),
+                quizExplanation = obj.optString("quizExplanation", ""),
+                accent = categoryAccent(cat)
+            )
+        )
+    }
+    return result
+}
+
+private fun loadCachedRemoteLessons(context: Context): List<CsLesson> =
+    try {
+        val file = File(context.filesDir, CACHE_FILE_NAME)
+        if (!file.exists()) emptyList() else parseLessonsJson(file.readText())
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+private suspend fun fetchAndCacheRemoteLessons(context: Context): Result<List<CsLesson>> =
+    withContext(Dispatchers.IO) {
+        try {
+            val conn = (URL(CS_LESSONS_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 7000
+                readTimeout = 7000
+                requestMethod = "GET"
+            }
+            if (conn.responseCode !in 200..299) {
+                return@withContext Result.failure(Exception("HTTP ${conn.responseCode}"))
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val parsed = parseLessonsJson(body)
+            File(context.filesDir, CACHE_FILE_NAME).writeText(body)
+            Result.success(parsed)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+private fun mergeLessons(base: List<CsLesson>, remote: List<CsLesson>): List<CsLesson> {
+    val map = LinkedHashMap<String, CsLesson>()
+    base.forEach { map[it.id] = it }
+    remote.forEach { map[it.id] = it }
+    return map.values.toList()
+}
+
+private fun loadStringSet(context: Context, key: String): Set<String> =
+    context.getSharedPreferences(CS_PREFS, Context.MODE_PRIVATE)
+        .getStringSet(key, emptySet())?.toSet() ?: emptySet()
+
+private fun saveStringSet(context: Context, key: String, ids: Set<String>) {
+    context.getSharedPreferences(CS_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putStringSet(key, ids)
+        .apply()
+}
+
+private fun loadLastReadId(context: Context): String? =
+    context.getSharedPreferences(CS_PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_LAST_READ, null)
+
+private fun saveLastReadId(context: Context, id: String) {
+    context.getSharedPreferences(CS_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_LAST_READ, id)
+        .apply()
+}
+
+private fun currentEpochDay(): Long = System.currentTimeMillis() / 86_400_000L
+
+private fun loadStreakCount(context: Context): Int {
+    val prefs = context.getSharedPreferences(CS_PREFS, Context.MODE_PRIVATE)
+    val lastDay = prefs.getLong(KEY_LAST_STUDY_DAY, -1L)
+    val today = currentEpochDay()
+    val saved = prefs.getInt(KEY_STREAK_COUNT, 0)
+    return if (lastDay == today || lastDay == today - 1L) saved else 0
+}
+
+private fun recordStudyDay(context: Context): Int {
+    val prefs = context.getSharedPreferences(CS_PREFS, Context.MODE_PRIVATE)
+    val lastDay = prefs.getLong(KEY_LAST_STUDY_DAY, -1L)
+    val today = currentEpochDay()
+    val current = prefs.getInt(KEY_STREAK_COUNT, 0)
+    val next = when {
+        lastDay == today -> if (current == 0) 1 else current
+        lastDay == today - 1L -> current + 1
+        else -> 1
+    }
+    prefs.edit()
+        .putLong(KEY_LAST_STUDY_DAY, today)
+        .putInt(KEY_STREAK_COUNT, next)
+        .apply()
+    return next
+}
+
+private fun levelTitle(xp: Int): String = when {
+    xp < 150 -> "1-daraja • Boshlovchi"
+    xp < 350 -> "2-daraja • Izlanuvchi"
+    xp < 600 -> "3-daraja • Kod ustasi"
+    else -> "4-daraja • IT muhandis"
+}
+
+@Composable
+fun CsStudyScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var completedIds by remember { mutableStateOf(loadStringSet(context, KEY_COMPLETED)) }
+    var bookmarkedIds by remember { mutableStateOf(loadStringSet(context, KEY_BOOKMARKS)) }
+    var mistakeIds by remember { mutableStateOf(loadStringSet(context, KEY_MISTAKES)) }
+    var quizBonusIds by remember { mutableStateOf(loadStringSet(context, KEY_QUIZ_BONUS)) }
+    var lastReadId by remember { mutableStateOf(loadLastReadId(context)) }
+    var streakCount by remember { mutableIntStateOf(loadStreakCount(context)) }
+
+    var remoteLessons by remember { mutableStateOf(loadCachedRemoteLessons(context)) }
+    var selectedCategory by remember { mutableStateOf("Hammasi") }
+    var searchQuery by remember { mutableStateOf("") }
+    var activeLesson by remember { mutableStateOf<CsLesson?>(null) }
+    var isSyncing by remember { mutableStateOf(false) }
+    var syncStatus by remember { mutableStateOf<String?>(null) }
+
+    val allLessons = remember(remoteLessons) { mergeLessons(offlineCsLessons, remoteLessons) }
+    val totalXp = completedIds.size * 50 + quizBonusIds.size * 20
+    val lastReadLesson = remember(allLessons, lastReadId) {
+        allLessons.firstOrNull { it.id == lastReadId }
+    }
+
+    val openLesson: (CsLesson) -> Unit = { chosen ->
+        activeLesson = chosen
+        lastReadId = chosen.id
+        saveLastReadId(context, chosen.id)
+    }
+
+    val lesson = activeLesson
+    if (lesson != null) {
+        CsLessonDetailView(
+            lesson = lesson,
+            isCompleted = lesson.id in completedIds,
+            isBookmarked = lesson.id in bookmarkedIds,
+            onToggleComplete = {
+                val updated = completedIds.toMutableSet()
+                if (lesson.id in updated) {
+                    updated.remove(lesson.id)
+                } else {
+                    updated.add(lesson.id)
+                    streakCount = recordStudyDay(context)
+                }
+                completedIds = updated
+                saveStringSet(context, KEY_COMPLETED, updated)
+            },
+            onToggleBookmark = {
+                val updated = bookmarkedIds.toMutableSet()
+                if (lesson.id in updated) updated.remove(lesson.id) else updated.add(lesson.id)
+                bookmarkedIds = updated
+                saveStringSet(context, KEY_BOOKMARKS, updated)
+            },
+            onQuizAnswered = { isCorrect ->
+                val mistakes = mistakeIds.toMutableSet()
+                if (isCorrect) {
+                    mistakes.remove(lesson.id)
+                    val bonuses = quizBonusIds.toMutableSet()
+                    if (bonuses.add(lesson.id)) {
+                        quizBonusIds = bonuses
+                        saveStringSet(context, KEY_QUIZ_BONUS, bonuses)
+                    }
+                    streakCount = recordStudyDay(context)
+                } else {
+                    mistakes.add(lesson.id)
+                }
+                mistakeIds = mistakes
+                saveStringSet(context, KEY_MISTAKES, mistakes)
+            },
+            onBack = { activeLesson = null }
+        )
+        return
+    }
+
+    val categories = remember(allLessons) {
+        listOf("Hammasi", "Sevimlilar", "Xatolarim") + allLessons.map { it.category }.distinct()
+    }
+    val filteredLessons = allLessons.filter { item ->
+        val matchesCategory = when (selectedCategory) {
+            "Hammasi" -> true
+            "Sevimlilar" -> item.id in bookmarkedIds
+            "Xatolarim" -> item.id in mistakeIds
+            else -> item.category == selectedCategory
+        }
+        val q = searchQuery.trim().lowercase()
+        val matchesSearch = q.isEmpty() ||
+            item.title.lowercase().contains(q) ||
+            item.summary.lowercase().contains(q) ||
+            item.category.lowercase().contains(q)
+        matchesCategory && matchesSearch
+    }
+    val progress = if (allLessons.isEmpty()) 0f else completedIds.size.toFloat() / allLessons.size.toFloat()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color(0xFF1A237E), Color(0xFF00695C))
+                        )
+                    )
+                    .padding(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.School,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "CS Darslik",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                if (!isSyncing) {
+                                    isSyncing = true
+                                    syncStatus = "Yuklanmoqda..."
+                                    scope.launch {
+                                        val res = fetchAndCacheRemoteLessons(context)
+                                        isSyncing = false
+                                        res.onSuccess { list ->
+                                            remoteLessons = list
+                                            syncStatus = "Yangilandi: ${list.size} ta online dars"
+                                        }.onFailure {
+                                            syncStatus = "Offline rejimda qolindi"
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.size(4.dp))
+                            Text("Yangilash")
+                        }
+                    }
+
+                    Text(
+                        text = "${completedIds.size} / ${allLessons.size} dars tugatildi",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.White.copy(alpha = 0.18f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFB74D),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "$streakCount kun",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.White.copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = "$totalXp XP • ${levelTitle(totalXp)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(999.dp)),
+                        color = Color(0xFF80CBC4),
+                        trackColor = Color.White.copy(alpha = 0.25f)
+                    )
+                    if (syncStatus != null) {
+                        Text(
+                            text = syncStatus ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.9f)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (lastReadLesson != null && searchQuery.isBlank() && selectedCategory == "Hammasi") {
+            item {
+                OutlinedButton(
+                    onClick = { openLesson(lastReadLesson) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Davom ettirish: ${lastReadLesson.title}")
+                }
+            }
+        }
+
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Dars qidirish (masalan: SQL, RAM, Git)...") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { cat ->
+                    val labelText = when (cat) {
+                        "Sevimlilar" -> "Sevimlilar (${bookmarkedIds.size})"
+                        "Xatolarim" -> "Xatolarim (${mistakeIds.size})"
+                        else -> cat
+                    }
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = cat },
+                        label = { Text(labelText) }
+                    )
+                }
+            }
+        }
+
+        if (filteredLessons.isEmpty()) {
+            item {
+                Text(
+                    text = "Bu bo‘limda hozircha dars topilmadi.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 24.dp)
+                )
+            }
+        } else {
+            items(filteredLessons, key = { it.id }) { item ->
+                val done = item.id in completedIds
+                val saved = item.id in bookmarkedIds
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { openLesson(item) },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (done) Color(0xFF2E7D32) else item.accent,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = item.accent.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = item.category,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = item.accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Text(
+                                    text = item.readTime,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeigh
              
