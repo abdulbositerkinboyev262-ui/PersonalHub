@@ -5,7 +5,8 @@
 
     <application
         android:allowBackup="true"
-        android:label="Shaxsiy Hub">
+        android:icon="@drawable/ic_my_tools"
+        android:label="My Tools">
         <activity
             android:name=".MainActivity"
             android:exported="true"
