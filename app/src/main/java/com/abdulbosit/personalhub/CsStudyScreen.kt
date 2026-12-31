@@ -475,12 +475,23 @@ fun CsStudyScreen() {
     var syncStatus by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        remoteLessons = withContext(Dispatchers.IO) {
-            loadCachedRemoteLessons(context)
-        }
-        val res = fetchAndCacheRemoteLessons(context)
-        res.onSuccess { list ->
-            remoteLessons = list
+        val cachedJson = CsLessonRepository.loadCachedJson(context)
+        remoteLessons = cachedJson?.let { json ->
+            try {
+                parseLessonsJson(json)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } ?: emptyList()
+
+        val remoteJson = CsLessonRepository.fetchAndCacheJson(context, CS_LESSONS_URL)
+        remoteJson?.let { json ->
+            val parsedLessons = try {
+                parseLessonsJson(json)
+            } catch (_: Exception) {
+                null
+            }
+            parsedLessons?.let { remoteLessons = it }
         }
     }
 
