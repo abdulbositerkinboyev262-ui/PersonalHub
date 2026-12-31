@@ -467,7 +467,7 @@ fun CsStudyScreen() {
     var lastReadId by remember { mutableStateOf(loadLastReadId(context)) }
     var streakCount by remember { mutableIntStateOf(loadStreakCount(context)) }
 
-    var remoteLessons by remember { mutableStateOf(loadCachedRemoteLessons(context)) }
+    var remoteLessons by remember { mutableStateOf(emptyList<CsLesson>()) }
     var selectedCategory by remember { mutableStateOf("Hammasi") }
     var searchQuery by remember { mutableStateOf("") }
     var activeLesson by remember { mutableStateOf<CsLesson?>(null) }
@@ -475,6 +475,9 @@ fun CsStudyScreen() {
     var syncStatus by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        remoteLessons = withContext(Dispatchers.IO) {
+            loadCachedRemoteLessons(context)
+        }
         val res = fetchAndCacheRemoteLessons(context)
         res.onSuccess { list ->
             remoteLessons = list
