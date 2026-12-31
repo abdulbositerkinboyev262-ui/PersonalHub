@@ -93,7 +93,7 @@ private const val KEY_STREAK_COUNT = "streak_count"
 private const val KEY_LAST_STUDY_DAY = "last_study_day"
 private const val CACHE_FILE_NAME = "cs_remote_lessons.json"
 
-private data class CsLesson(
+data class CsLesson(
     val id: String,
     val category: String,
     val title: String,
