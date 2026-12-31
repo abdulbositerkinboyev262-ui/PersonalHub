@@ -1248,15 +1248,24 @@ private fun CsLessonDetailView(
         }
 
         Button(
+                    val quizPassed = selectedAnswer == lesson.correctOptionIndex
+        val canComplete = isCompleted || quizPassed
+
+        Button(
             onClick = onToggleComplete,
+            enabled = canComplete,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (isCompleted) Color(0xFF2E7D32) else lesson.accent
             )
         ) {
-            Text(if (isCompleted) "O‘qib tugatilgan ✓ (+50 XP)" else "Tugatildi deb belgilash (+50 XP)")
+            Text(
+                when {
+                    isCompleted -> "O‘qib tugatilgan ✓ (+50 XP)"
+                    quizPassed -> "Tugatildi deb belgilash (+50 XP)"
+                    else -> "Avval testni to‘g‘ri yeching"
+                }
+            )
         }
-    }
-}
 
              
