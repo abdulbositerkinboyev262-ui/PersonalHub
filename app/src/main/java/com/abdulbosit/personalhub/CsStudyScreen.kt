@@ -319,6 +319,7 @@ private fun categoryAccent(category: String): Color = when (category) {
     "Tarmoq & SQL" -> Color(0xFF0277BD)
     else -> Color(0xFF5E35B1)
 }
+
 private fun parseLessonsJson(jsonText: String): List<CsLesson> {
     val array = JSONArray(jsonText)
     val result = mutableListOf<CsLesson>()
